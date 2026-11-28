@@ -465,24 +465,12 @@ def ev_g(v, environment):
         else:
             return v
 
-
 # implementation as state machine with an explicit stack, completely contained in a single function
 def evaluate_without_recursion(v):
     environment = None 
     s = [0, None]  # stack structure used by operations to know where to continue  
     l = 1    # simulate goto (as python does not have it)
-    while l>0:  # run until hitting the prepared '0' on the stack
-#        print (l,end=" ")
-#        print("STK",end=" ")
-#        for x in s: 
-#            writevalue(x)
-#            print(" ",end=" ")
-#        print("ENV",end=" ")
-#        writevalue(environment)
-#        print("",end=" ")
-#        print("V",end=" ")
-#        writevalue(v)
-#        print(" ")
+    while l>0:  # run until hitting the prepared '0' on the stack        
         
         if l==1:     # evaluate v and continue according to stack after that
             # symbol look-up, either local or global environments
@@ -573,8 +561,8 @@ def evaluate_without_recursion(v):
                 l = 1
                 continue    # proper tail-end recursion
             elif PAIR(tail[1]):
-                v = tail[1][0]  
-                l = 1
+                v = tail[1]  
+                l = 2
                 continue    # proper tail-end recursion
             else:
                 v = None    # evaluates to None if condition is false and no else branch
@@ -625,21 +613,20 @@ def evaluate_without_recursion(v):
                 l = 1   # evaluate again
                 continue
             elif func is builtin_callcc:
-                raise Exception("not implemented yet")
-#                if not PAIR(arguments):
-#                    raise Exception("'call/cc' expects 1 argument")
-#                # continuation descriptor
-#                cc = [symbol_Ω, [current_generator, None]]
-#                # construct a code sequence to call everything in correct sequence
-#                qcc = [symbol_quote, [cc, None]]
-#                qarg = [symbol_quote, [arguments[0], None]]
-#                call = [qcc, [ [qarg,[qcc,None]], None ] ]  # (<cc> (<arg> <cc>))
-#                yield ev_g(call, None)  # let dispatcher switch generators to evaluate this
-#                return cc[1][1]  # when resuming here, the return value is already present
+                if not PAIR(arguments):
+                    raise Exception("'call/cc' expects 1 argument")
+                # make continuation descriptor
+                cc = [symbol_Ω, [s, None]]
+                # construct a code sequence to call the function
+                qcc = [symbol_quote, [cc, None]]
+                qarg = [symbol_quote, [arguments[0], None]]
+                v = [qarg,[qcc,None]]  # (<arg> <cc>)
+                l = 1     # evaluate this sequence and continue with our continuation
+                continue
             elif isinstance(func,types.FunctionType): # built-in function
-                 v = func(arguments)
-                 l,s = s[0],s[1]
-                 continue
+                v = func(arguments)
+                l,s = s[0],s[1]
+                continue
             elif PAIR(func) and (func[0] is symbol_λ): # lambda function
                 s = [environment,s]        # later, need to switch back to original environment
                 s = [9,s]
@@ -655,15 +642,15 @@ def evaluate_without_recursion(v):
                 l = 2              # evaluate the whole list
                 continue  
             elif PAIR(func) and (func[0] is symbol_Ω) and PAIR(func[1]):  # continuation descriptor                    
-                raise Exception("not implemented yet")
-#                gen = func[1][0]
-#                if gen is None: # continuation was already used
-#                    return func[1][1]
-#                else: # memorize the return value and continue at continuation
-#                    func[1][0] = None   # only use once
-#                    func[1][1] = arguments[0] if PAIR(arguments) else None
-#                    yield gen
-#                    return None
+                cont = func[1][0]
+                if not (cont is None): # continuation still available 
+                    func[1][0] = None   # only use once
+                    func[1][1] = arguments[0] if PAIR(arguments) else None
+                    v = None
+                    s = cont
+                v = func[1][1]
+                l,s = s[0],s[1]
+                continue
             else:
                 raise Exception("Calling non-procedure")           
         elif l==9:      # intermediate state to switch back to a previous environment
@@ -673,7 +660,6 @@ def evaluate_without_recursion(v):
      # after encountering '0' on the continuation stack       
     return v
     
-
 # decide on an evaluation engine
 #evaluate = evaluate_with_generators  
 evaluate = evaluate_without_recursion

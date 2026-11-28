@@ -35,7 +35,7 @@
 ; simple example usage
 ( define (hanoi from to store amount)
   ( if (<= amount 0)
-    0
+    '()
     (hanoi from store to (- amount 1))
     (display (list from to))
     (newline)
