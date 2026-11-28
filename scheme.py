@@ -469,7 +469,7 @@ def ev_g(v, environment):
 # implementation as state machine with an explicit stack, completely contained in a single function
 def evaluate_without_recursion(v):
     environment = None 
-    s = [0]  # stack structure used by operations to know where to continue  
+    s = [0, None]  # stack structure used by operations to know where to continue  
     l = 1    # simulate goto (as python does not have it)
     while l>0:  # run until hitting the prepared '0' on the stack
 #        print (l,end=" ")
@@ -488,7 +488,7 @@ def evaluate_without_recursion(v):
             # symbol look-up, either local or global environments
             if SYMBOL(v):
                 v = getvalue(v,environment)
-                l = s.pop()
+                l,s = s[0],s[1]  # l = s.pop()
                 continue                
             # list evaluation
             elif PAIR(v):  
@@ -499,13 +499,13 @@ def evaluate_without_recursion(v):
                     if not PAIR(tail):
                         raise Exception("Wrong syntax for 'quote'")
                     v = tail[0]
-                    l = s.pop() 
+                    l,s = s[0],s[1]  # l = s.pop() 
                     continue
                 elif head is symbol_lambda:   # define a lambda function
                     if not( PAIR(tail) and PAIR(tail[1]) and ONLYSYMBOLS(tail[0]) ):
                         raise Exception("Wrong syntax for 'lambda'")
                     v = [symbol_λ, [environment, [tail[0], tail[1] ]]]   
-                    l = s.pop()
+                    l,s = s[0],s[1]  # l = s.pop()
                     continue
                 elif head is symbol_begin:
                     if not PAIR(tail):
@@ -516,45 +516,45 @@ def evaluate_without_recursion(v):
                 elif head is symbol_if:   # if-clause 
                     if not (PAIR(tail) and PAIR(tail[1])):
                         raise Exception("Wrong syntax for 'if'")
-                    s.append(tail[1]) # list containing the true and false branches
-                    s.append(4)       # where to continue after evaluating condition
+                    s=[tail[1],s] # list containing the true and false branches
+                    s=[4,s]       # where to continue after evaluating condition
                     v = tail[0]       # the condition needs to be evaluated first
                     l = 1
                     continue                    
                 elif head is symbol_set:
                     if not (PAIR(tail) and SYMBOL(tail[0]) and PAIR(tail[1])):
                         raise Exception("Wrong syntax for 'set!'")
-                    s.append(tail[0])  # the symbol that needs to be set
-                    s.append(5)        # where to continue after evaluation
+                    s=[tail[0],s]    # the symbol that needs to be set
+                    s=[5,s]          # where to continue after evaluation
                     v = tail[1][0]
                     l = 1
                     continue
                 elif head is symbol_with:
                     if not (PAIR(tail) and SYMBOL(tail[0]) and PAIR(tail[1]) and PAIR(tail[1][1]) ):
                         raise Exception("Wrong syntax for 'with'")                    
-                    s.append(tail[1][1])# expressions to be evaluated with the binding
-                    s.append(tail[0])   # symbol that will be added to environment
-                    s.append(6)         # second half of 'with'                      
+                    s=[tail[1][1],s]    # expressions to be evaluated with the binding
+                    s=[tail[0],s]       # symbol that will be added to environment
+                    s=[6,s]             # second half of 'with'                      
                     v = tail[1][0]      # expression, whose value will be used for the symbol
                     l = 1
                     continue
                 # other functions evaluate all parameters before the call                
                 else:  
-                    s.append(tail)   # tail
-                    s.append(None)   # arguments
-                    s.append(None)   # lastarg
-                    s.append(8)      # second state of general function argument evaluation
+                    s=[tail,s]      # tail
+                    s=[None,s]      # arguments
+                    s=[None,s]      # lastarg
+                    s=[8,s]         # second state of general function argument evaluation
                     v = head
                     l = 1
                     continue
             # everything else just evaluates to itself
             else:
-                l = s.pop()
+                l,s = s[0],s[1]
                 continue 
         elif l==2:     # evaluate all elements of a list in sequence, the last returns its value
-            if PAIR(v[1]):    # not yet reached the last expression                    
-                s.append(v[1])  # memorize remainder of the list to evaluate
-                s.append(3)     # where to continue after evaluation
+            if PAIR(v[1]):     # not yet reached the last expression                    
+                s=[v[1],s]     # memorize remainder of the list to evaluate
+                s=[3,s]      # where to continue after evaluation
                 v = v[0]        # what to evaluate
                 l = 1
                 continue
@@ -563,11 +563,11 @@ def evaluate_without_recursion(v):
                 l = 1
                 continue     # proper tail-end recursion   
         elif l==3:   # after evaluation of a list item
-            v = s.pop()
+            v,s = s[0],s[1]
             l = 2
             continue                
         elif l==4:   # second part of if
-            tail = s.pop()                                    
+            tail,s = s[0],s[1]
             if not (v is False):
                 v = tail[0]     
                 l = 1
@@ -578,27 +578,27 @@ def evaluate_without_recursion(v):
                 continue    # proper tail-end recursion
             else:
                 v = None    # evaluates to None if condition is false and no else branch
-                l = s.pop()  
+                l,s = s[0],s[1]
                 continue
         elif l==5:   # second part of set!
-            sym = s.pop()
+            sym,s = s[0],s[1]
             setvalue(sym,v,environment)
             v = None
-            l = s.pop()
+            l,s = s[0],s[1]
             continue
         elif l==6:   # second part of with
-            sym = s.pop() # the symbol that is set
-            tail = s.pop()   # list of the remaining expressions 
-            s.append(environment)  # later, need to switch back to original environment
-            s.append(9)   
+            sym,s = s[0],s[1]   # the symbol that is set
+            tail,s = s[0],s[1]   # list of the remaining expressions 
+            s = [environment,s]  # later, need to switch back to original environment
+            s = [9,s]
             environment = [environment, [sym, v]]    # extend environment for now
             v = tail
             l = 2    # directly continue with state 2 to evaluate the rest of the sequence
             continue
         elif l==8:    # second part of general function evaluation
-            lastarg = s.pop()
-            arguments = s.pop()
-            tail = s.pop()
+            lastarg,s = s[0],s[1]
+            arguments,s = s[0],s[1]
+            tail,s = s[0],s[1]
             # collect function and arguments
             if arguments is None:
                 arguments = [v, None]
@@ -608,11 +608,11 @@ def evaluate_without_recursion(v):
                 lastarg = lastarg[1]
             # if need to evaluate more arguments (pass variables through stack)
             if PAIR(tail):
-                s.append(tail[1])
-                s.append(arguments)
-                s.append(lastarg)
+                s = [tail[1],s]
+                s = [arguments,s]
+                s = [lastarg,s]
                 v = tail[0]
-                s.append(8)  # continue with this state
+                s = [8,s]  # continue with this state
                 l = 1
                 continue
             func = arguments[0]
@@ -638,11 +638,11 @@ def evaluate_without_recursion(v):
 #                return cc[1][1]  # when resuming here, the return value is already present
             elif isinstance(func,types.FunctionType): # built-in function
                  v = func(arguments)
-                 l = s.pop()
+                 l,s = s[0],s[1]
                  continue
             elif PAIR(func) and (func[0] is symbol_λ): # lambda function
-                s.append(environment)        # later, need to switch back to original environment
-                s.append(9)
+                s = [environment,s]        # later, need to switch back to original environment
+                s = [9,s]
                 environment = func[1][0]    # use environment of the function definition
                 parameters = func[1][1][0]  
                 while PAIR(parameters):     # extend environment by parameters
@@ -667,8 +667,8 @@ def evaluate_without_recursion(v):
             else:
                 raise Exception("Calling non-procedure")           
         elif l==9:      # intermediate state to switch back to a previous environment
-             environment = s.pop()
-             l = s.pop()
+             environment,s = s[0],s[1]
+             l,s = s[0],s[1]
              continue
      # after encountering '0' on the continuation stack       
     return v
