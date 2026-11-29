@@ -188,6 +188,13 @@ def builtin_null(a):
         return True
     else:
         return False
+def builtin_pair(a):
+    if not PAIR(a):
+        raise Exception("Need argument for 'pair?")
+    if PAIR(a[0]):
+        return True
+    else:
+        return False
 def builtin_car(a):
     if not PAIR(a):
         raise Exception("Need argument for 'car")
@@ -208,27 +215,14 @@ def builtin_cons(a):
     return [ a[0], a[1][0] ]
 def builtin_list(a):
     return a
-def builtin_append(a):
-    if not PAIR(a):
-        raise Exception("Wrong number of arguments for 'append'")        
-    totallist = None
-    last = None
-    while PAIR(a[1]):
-        l = a[0]
-        a = a[1]
-        while PAIR(l):
-            e = [l[0], None]
-            l = l[1]                
-            if totallist is None:
-                totallist = e
-            else:
-                last[1] = e
-            last = e
-    if totallist is None:
-        return a[0]
-    else:
-        last[1] = a[0]
-        return totallist
+def builtin_setcdr(a):
+    if not (PAIR(a) and PAIR(a[1])):
+        raise Exception("Need 2 arguments for 'set-cdr!'")        
+    p0 = a[0]
+    if not PAIR(p0):
+        raise Exception("Pair expected as argument for 'set-cdr!'")
+    p0[1] = a[1][0]
+    return None
 def builtin_plus(a):
     sum = 0
     while PAIR(a):
@@ -295,11 +289,12 @@ def builtin_callcc(a):
     raiseException("'call/cc' needs to be implemented in evaluation engine")
 
 defineglobalvalue(getsymbol("null?"), builtin_null)
+defineglobalvalue(getsymbol("pair?"), builtin_pair)
 defineglobalvalue(getsymbol("car"), builtin_car)
 defineglobalvalue(getsymbol("cdr"), builtin_cdr)
 defineglobalvalue(getsymbol("cons"), builtin_cons)
 defineglobalvalue(getsymbol("list"), builtin_list)
-defineglobalvalue(getsymbol("append"), builtin_append)
+defineglobalvalue(getsymbol("set-cdr!"), builtin_setcdr)
 defineglobalvalue(getsymbol("+"), builtin_plus)
 defineglobalvalue(getsymbol("-"), builtin_minus)
 defineglobalvalue(getsymbol("<"), builtin_less)
