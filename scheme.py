@@ -67,22 +67,22 @@ def defineglobalvalue(symbol, v):
 
 # accessing variables from the current/parent environment or global storage
 def getvalue(symbol, environment):
-    while not (environment is None):
-        if symbol is environment[1][0]:
-            return environment[1][1]
+    while PAIR(environment):
+        if symbol is environment[0][0]:
+            return environment[0][1]
         else:
-            environment = environment[0]
+            environment = environment[1]
     if not (symbol in globalcontext):
         raise Exception("Undefined symbol: "+symbol[0])
     return globalcontext[symbol]
     
 def setvalue(symbol,v,environment):
-    while not (environment is None):
-        if symbol is environment[1][0]:
-            environment[1][1] = v
+    while PAIR(environment):
+        if symbol is environment[0][0]:
+            environment[0][1] = v
             return
         else:
-            environment = environment[0]
+            environment = environment[1]
     if not (symbol in globalcontext):
         raise Exception("Undefined symbol: "+symbol[0])
     globalcontext[symbol] = v
@@ -401,7 +401,7 @@ def ev_g(v, environment):
                     if not ( PAIR(vardef) and PAIR(vardef[1]) and SYMBOL(vardef[0]) ):
                         raise Exception("Wrong syntax for variable declarator in 'let'")
                     v = yield from ev_g(vardef[1][0], environment)
-                    newenvironment = [newenvironment, [vardef[0], v]]
+                    newenvironment = [ [vardef[0], v], newenvironment]
                 environment = newenvironment  # extend environment by new variables
                 v = tail[1]
                 pass     # no return/continue: evaluate the whole list
@@ -443,7 +443,7 @@ def ev_g(v, environment):
                     while PAIR(parameters):     # extend environment by parameters
                         if not PAIR(arguments):
                             raise Exception("Too few arguments for function call")
-                        environment = [environment, [ parameters[0], arguments[0] ] ]
+                        environment = [ [ parameters[0], arguments[0] ], environment ]
                         parameters = parameters[1]
                         arguments = arguments[1]
                     v = func[1][1][1]
@@ -592,7 +592,7 @@ def evaluate_without_recursion(v):
             sym,s = s[0],s[1]       # the symbol that is set
             varlist,s = s[0],s[1]   # list of the remaining variable definition blocks 
                                     # list of expressions to be evaluated remains on the stack            
-            newenvironment = [newenvironment, [sym, v]] # extend the new environment
+            newenvironment = [ [sym, v], newenvironment] # extend the new environment
             if PAIR(varlist):  # have more variables to initialize
                 vardef = varlist[0]
                 varlist = varlist[1]
@@ -665,7 +665,7 @@ def evaluate_without_recursion(v):
                 while PAIR(parameters):     # extend environment by parameters
                     if not PAIR(arguments):
                         raise Exception("Too few arguments for function call")
-                    environment = [environment, [ parameters[0], arguments[0] ] ]
+                    environment = [ [ parameters[0], arguments[0] ], environment ]
                     parameters = parameters[1]
                     arguments = arguments[1]
                 v = func[1][1][1]

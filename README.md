@@ -18,7 +18,7 @@ symbol             | tuple: ( identifier )
 pair               | list: [car, cdr]
 built-in function  | function
 user function      | list: [λ,[environment,[ [arg1,[arg2,None]] ,[exp1,[exp2,[exp3,None ]]]]]]  
-environment        | list: [parent_environment, [symbol . value]]
+environment        | list: [[symbol . value], parent_environment]
 continuation       | list: [Ω, [generator . returnvalue]]
 
 
