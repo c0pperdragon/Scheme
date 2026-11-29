@@ -22,5 +22,10 @@
   (fibo 20) )
   
 (call/cc runfibo5)
-(call/cc runfibo20)
 (fibocc 'after_completion)
+(fibocc)
+
+(call/cc runfibo20)
+(fibocc 'after_abortion)
+(fibocc)
+

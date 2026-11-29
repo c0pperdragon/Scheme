@@ -26,33 +26,43 @@ def main():
 def PAIR(v):          # is something a scheme pair?
     return isinstance(v,list)
 def SYMBOL(v):        # is something a scheme symbol? 
-    return isinstance(v,int)
+    return isinstance(v,tuple)
 def ONLYSYMBOLS(v):    # does a list (or empty list) only contain symbols?
     while PAIR(v):
         if not SYMBOL(v[0]):
             return False;
         v = v[1]
     return True;
+def NUMBER(v):         # is some numerical type?
+    return isinstance(v,int) or isinstance(v,float)
     
-# dictionary to keep symbols
-symbols = dict()       # identifier -> int
-identifiers = []       # int -> identifier
+# dictionary to keep symbols in their form as tuple
+symbols = dict()       # identifier -> ( identifier )
 
-# look up the symbol, or create it if not existing yet
+# look up the symbol, or assign it if not existing yet
 def getsymbol(identifier):
     if identifier in symbols:
         return symbols[identifier]
-    s = len(identifiers)
+    s = ( identifier , )
     symbols[identifier] = s
-    identifiers.append(identifier)
     return s
 
+# predefined symbols
+symbol_quote = getsymbol("quote")
+symbol_λ = getsymbol("λ")
+symbol_Ω = getsymbol("Ω")
+symbol_define = getsymbol("define")
+symbol_lambda = getsymbol("lambda")
+symbol_if = getsymbol("if")
+symbol_begin = getsymbol("begin")
+symbol_let = getsymbol("let")
+symbol_set = getsymbol("set!")
+
+
 # global data storage for symbol values
-globalcontext = []  # int -> value 
+globalcontext = dict()  # symbol -> value 
 
 def defineglobalvalue(symbol, v):
-    while len(globalcontext)<=symbol:
-        globalcontext.append(globalcontext)
     globalcontext[symbol] = v
 
 # accessing variables from the current/parent environment or global storage
@@ -62,8 +72,8 @@ def getvalue(symbol, environment):
             return environment[1][1]
         else:
             environment = environment[0]
-    if symbol>=len(globalcontext) or (globalcontext[symbol] is globalcontext):
-        raise Exception("Undefined symbol: "+identifiers[symbol])
+    if not (symbol in globalcontext):
+        raise Exception("Undefined symbol: "+symbol[0])
     return globalcontext[symbol]
     
 def setvalue(symbol,v,environment):
@@ -73,8 +83,8 @@ def setvalue(symbol,v,environment):
             return
         else:
             environment = environment[0]
-    if symbol>=len(globalcontext) or (globalcontext[symbol] is globalcontext):
-        raise Exception("Undefined symbol: "+identifiers[symbol])
+    if not (symbol in globalcontext):
+        raise Exception("Undefined symbol: "+symbol[0])
     globalcontext[symbol] = v
 
 # facility to read scheme data from the input
@@ -125,16 +135,19 @@ def readvalue():
                         last = c
                         
     elif t=="'":
-        return [getsymbol("quote"), [readvalue(), None]]
+        return [symbol_quote, [readvalue(), None]]
     elif t=="#f":
         return False;
     elif t=="#t":
         return True;
     else:
         try:
-            return float(t)
+            return int(t)
         except ValueError:
-            return getsymbol(t)    
+            try:
+                return float(t)
+            except ValueError:
+                return getsymbol(t)    
 
 # write objects in scheme style
 def writevalue(v):
@@ -156,13 +169,10 @@ def writevalue(v):
             print(" . ", end="")
             writevalue(v)
         print(")", end="")
-    elif SYMBOL(v):    # symbol
-        print(identifiers[v], end="")
-    elif isinstance(v,float):   # numeric
-        if v.is_integer():
-            print(int(v), end="")
-        else:
-            print(v, end="")        
+    elif SYMBOL(v): 
+        print(v[0], end="")
+    elif NUMBER(v):
+        print(v, end="")        
     elif isinstance(v,types.FunctionType):  # built-in function
         print("#B", end="")
         print(hash(v), end="")
@@ -224,7 +234,7 @@ def builtin_plus(a):
     while PAIR(a):
         x = a[0]
         a = a[1]
-        if not isinstance(x,float):
+        if not NUMBER(x):
             raise Exception("Number expected for '+'")
         sum = sum+x
     return sum    
@@ -235,7 +245,7 @@ def builtin_minus(a):
     while PAIR(a):
         x = a[0]
         a = a[1]
-        if not isinstance(x,float):
+        if not NUMBER(x):
             raise Exception("Number expected for '-'")
         if sum is None:
             sum = x
@@ -245,25 +255,25 @@ def builtin_minus(a):
 def builtin_less(a):
     if not (PAIR(a) and PAIR(a[1])):
         raise Exception("Need 2 arguments for '<'")
-    if not (isinstance(a[0],float) and isinstance(a[1][0],float)):
+    if not (NUMBER(a[0]) and NUMBER(a[1][0])):
         raise Exception("Need numbers for '<'")
     return a[0] < a[1][0]
 def builtin_lessequal(a):
     if not (PAIR(a) and PAIR(a[1])):
         raise Exception("Need 2 arguments for '<='")
-    if not (isinstance(a[0],float) and isinstance(a[1][0],float)):
+    if not (NUMBER(a[0]) and NUMBER(a[1][0])):
         raise Exception("Need numbers for '<='")
     return a[0] <= a[1][0]
 def builtin_greater(a):
     if not (PAIR(a) and PAIR(a[1])):
         raise Exception("Need 2 arguments for '>'")
-    if not (isinstance(a[0],float) and isinstance(a[1][0],float)):
+    if not (NUMBER(a[0]) and NUMBER(a[1][0])):
         raise Exception("Need numbers for '>'")
     return a[0] > a[1][0]
 def builtin_greaterequal(a):
     if not (PAIR(a) and PAIR(a[1])):
         raise Exception("Need 2 arguments for '>='")
-    if not (isinstance(a[0],float) and isinstance(a[1][0],float)):
+    if not (NUMBER(a[0]) and NUMBER(a[1][0])):
         raise Exception("Need numbers for '>='")
     return a[0] >= a[1][0]
 def builtin_not(a):
@@ -283,17 +293,6 @@ def builtin_eval(a):
     raiseException("'eval' needs to be implemented in evaluation engine")
 def builtin_callcc(a):
     raiseException("'call/cc' needs to be implemented in evaluation engine")
-
-# predefined symbols used for syntax
-symbol_λ = getsymbol("λ")
-symbol_Ω = getsymbol("Ω")
-symbol_quote = getsymbol("quote")
-symbol_define = getsymbol("define")
-symbol_lambda = getsymbol("lambda")
-symbol_if = getsymbol("if")
-symbol_begin = getsymbol("begin")
-symbol_let = getsymbol("let")
-symbol_set = getsymbol("set!")
 
 defineglobalvalue(getsymbol("null?"), builtin_null)
 defineglobalvalue(getsymbol("car"), builtin_car)
@@ -451,11 +450,12 @@ def ev_g(v, environment):
                     pass    # no return/continue: evaluate the whole list
                 elif PAIR(func) and (func[0] is symbol_Ω) and PAIR(func[1]):  # continuation descriptor                    
                     gen = func[1][0]
+                    res = arguments[0] if PAIR(arguments) else None
                     if gen is None: # continuation was already used
-                        return func[1][1]
+                        return res
                     else: # memorize the return value and continue at continuation
                         func[1][0] = None   # only use once
-                        func[1][1] = arguments[0] if PAIR(arguments) else None
+                        func[1][1] = res
                         yield gen
                         return None
                 else:
@@ -479,7 +479,7 @@ def evaluate_without_recursion(v):
     s = [0, None]  # stack structure used by operations to know where to continue  
     l = 1  # initial state of the state machine
     while l>0:  # run until hitting the prepared '0' on the stack        
-        
+
         if l==1:     # evaluate v and continue according to stack after that
             # symbol look-up, either local or global environments
             if SYMBOL(v):
@@ -632,9 +632,10 @@ def evaluate_without_recursion(v):
                 s = [8,s]  # continue with this state
                 l = 1
                 continue
+            # seperate out the function object and the arguments
             func = arguments[0]
             arguments = arguments[1]            
-            # do the evaluation of the function itself
+            # call the function
             if func is builtin_eval:    # built-in functions with special handling
                 if not PAIR(arguments):
                     raise Exeption("'eval' expects 1 argument")
@@ -650,7 +651,7 @@ def evaluate_without_recursion(v):
                 qcc = [symbol_quote, [cc, None]]
                 qarg = [symbol_quote, [arguments[0], None]]
                 v = [qarg,[qcc,None]]  # (<arg> <cc>)
-                l = 1     # evaluate this sequence and continue with our continuation
+                l = 1     # evaluate this sequence and continue with our own continuation
                 continue
             elif isinstance(func,types.FunctionType): # built-in function
                 v = func(arguments)
@@ -672,12 +673,13 @@ def evaluate_without_recursion(v):
                 continue  
             elif PAIR(func) and (func[0] is symbol_Ω) and PAIR(func[1]):  # continuation descriptor                    
                 cont = func[1][0]
+                res = arguments[0] if PAIR(arguments) else None
                 if not (cont is None): # continuation still available 
                     func[1][0] = None   # only use once
-                    func[1][1] = arguments[0] if PAIR(arguments) else None
+                    func[1][1] = res
                     v = None
                     s = cont
-                v = func[1][1]
+                v = res
                 l,s = s[0],s[1]
                 continue
             else:

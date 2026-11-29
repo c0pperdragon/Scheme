@@ -13,8 +13,8 @@ Scheme             | Python
 empty list         | None
 #t                 | True
 #f                 | False
-numeric            | float
-symbol             | int
+number             | int/float
+symbol             | tuple: ( identifier )
 pair               | list: [car, cdr]
 built-in function  | function
 user function      | list: [λ,[environment,[ [arg1,[arg2,None]] ,[exp1,[exp2,[exp3,None ]]]]]]  
@@ -31,3 +31,6 @@ but very powerful. I managed to get these things working:
 * Evaluate tail-end recursive constructs without recursion
 * Continuations with call/cc 
 
+To dial up my effort even more, there is now also an evaluation implementation with a state machine that
+uses no recursion at all. It uses an explicit stack to do its computations. This now can be used as a 
+model on how to implement the evaluator in languages with more limited possibilities.
