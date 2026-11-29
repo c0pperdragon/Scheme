@@ -15,18 +15,17 @@
 ( define (e x)
   (list 'e (b) ((lambda () (list 'lamba x)))) )
 ( define (test_environment)
-  ( with x 14 
-    ( with y 7
-      ( with x 3    
-        (display (list 'inner_x  x 'inner_y y)) 
-        (newline) )
-      (display (list 'outer_x  x 'outer_y y)) 
-      (newline) ) ) )
+  ( let ((x 14) (y 7))
+    ( let ((x 3))    
+      (display (list 'inner_x  x 'inner_y y)) 
+      (newline) )
+    (display (list 'outer_x  x 'outer_y y)) 
+    (newline) ) ) 
 ; make closure with access functions
 (define inc 0)
 (define dec 0)
 (define get 0)
-( with counter 42
+( let ((counter 42))
   (set! inc (lambda () (set! counter (+ counter 1))))
   (set! dec (lambda () (set! counter (- counter 1))))
   (set! get (lambda () counter)) )  

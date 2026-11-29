@@ -6,7 +6,7 @@
   '() )
 
 ( define (dequeue)
-  ( with executable (car pending)
+  ( let ((executable (car pending)))
     (set! pending (cdr pending))
     executable ) )
 
@@ -17,7 +17,7 @@
       (stop) ) ) )
 
 ( define (yield)
-  ( with executable (dequeue)
+  ( let ((executable (dequeue)))
     ( call/cc 
       ( lambda (cc)
         (enqueue cc)

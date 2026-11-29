@@ -36,7 +36,7 @@ def ONLYSYMBOLS(v):    # does a list (or empty list) only contain symbols?
     
 # dictionary to keep symbols
 symbols = dict()       # identifier -> int
-identifiers = ["0","1","2","3","4","5","6","7","8","9"]       # int -> identifier
+identifiers = []       # int -> identifier
 
 # look up the symbol, or create it if not existing yet
 def getsymbol(identifier):
@@ -292,7 +292,7 @@ symbol_define = getsymbol("define")
 symbol_lambda = getsymbol("lambda")
 symbol_if = getsymbol("if")
 symbol_begin = getsymbol("begin")
-symbol_with = getsymbol("with")
+symbol_let = getsymbol("let")
 symbol_set = getsymbol("set!")
 
 defineglobalvalue(getsymbol("null?"), builtin_null)
@@ -391,12 +391,20 @@ def ev_g(v, environment):
                 v = yield from ev_g(tail[1][0], environment)   
                 setvalue(tail[0], v, environment)
                 return None
-            elif head is symbol_with:
-                if not (PAIR(tail) and SYMBOL(tail[0]) and PAIR(tail[1]) and PAIR(tail[1][1]) ):
-                    raise Exception("Wrong syntax for 'with'")
-                v = yield from ev_g(tail[1][0], environment)
-                environment = [environment, [tail[0], v]]
-                v = tail[1][1]
+            elif head is symbol_let:
+                if not ( PAIR(tail) and PAIR(tail[1]) and PAIR(tail[0]) ):
+                    raise Exception("Wrong syntax for 'let'")
+                newenvironment = environment
+                varlist = tail[0]
+                while PAIR(varlist):
+                    vardef = varlist[0]
+                    varlist = varlist[1]
+                    if not ( PAIR(vardef) and PAIR(vardef[1]) and SYMBOL(vardef[0]) ):
+                        raise Exception("Wrong syntax for variable declarator in 'let'")
+                    v = yield from ev_g(vardef[1][0], environment)
+                    newenvironment = [newenvironment, [vardef[0], v]]
+                environment = newenvironment  # extend environment by new variables
+                v = tail[1]
                 pass     # no return/continue: evaluate the whole list
             # other functions evaluate all parameters before the call                
             else:
@@ -469,7 +477,7 @@ def ev_g(v, environment):
 def evaluate_without_recursion(v):
     environment = None 
     s = [0, None]  # stack structure used by operations to know where to continue  
-    l = 1    # simulate goto (as python does not have it)
+    l = 1  # initial state of the state machine
     while l>0:  # run until hitting the prepared '0' on the stack        
         
         if l==1:     # evaluate v and continue according to stack after that
@@ -517,13 +525,18 @@ def evaluate_without_recursion(v):
                     v = tail[1][0]
                     l = 1
                     continue
-                elif head is symbol_with:
-                    if not (PAIR(tail) and SYMBOL(tail[0]) and PAIR(tail[1]) and PAIR(tail[1][1]) ):
-                        raise Exception("Wrong syntax for 'with'")                    
-                    s=[tail[1][1],s]    # expressions to be evaluated with the binding
-                    s=[tail[0],s]       # symbol that will be added to environment
-                    s=[6,s]             # second half of 'with'                      
-                    v = tail[1][0]      # expression, whose value will be used for the symbol
+                elif head is symbol_let:
+                    if not ( PAIR(tail) and PAIR(tail[1]) and PAIR(tail[0]) ):
+                        raise Exception("Wrong syntax for 'let'")
+                    vardef = tail[0][0]
+                    if not ( PAIR(vardef) and PAIR(vardef[1]) and SYMBOL(vardef[0]) ):
+                        raise Exception("Wrong syntax for variable declarator in 'let'")                    
+                    s=[tail[1],s]       # expressions to be evaluated later with the new bindings
+                    s=[tail[0][1],s]    # list of remaining variable definition blocks, if any
+                    s=[vardef[0],s]     # symbol that will be added to environment
+                    s=[environment,s]   # the environment (state 6 will not know if it was already extended)
+                    s=[6,s]             # second half of 'let'                      
+                    v = vardef[1][0]    # expression, whose value will be used for the symbol
                     l = 1
                     continue
                 # other functions evaluate all parameters before the call                
@@ -574,15 +587,31 @@ def evaluate_without_recursion(v):
             v = None
             l,s = s[0],s[1]
             continue
-        elif l==6:   # second part of with
-            sym,s = s[0],s[1]   # the symbol that is set
-            tail,s = s[0],s[1]   # list of the remaining expressions 
-            s = [environment,s]  # later, need to switch back to original environment
-            s = [9,s]
-            environment = [environment, [sym, v]]    # extend environment for now
-            v = tail
-            l = 2    # directly continue with state 2 to evaluate the rest of the sequence
-            continue
+        elif l==6:   # second part of let
+            newenvironment,s = s[0],s[1]  # possibly already extended environment
+            sym,s = s[0],s[1]       # the symbol that is set
+            varlist,s = s[0],s[1]   # list of the remaining variable definition blocks 
+                                    # list of expressions to be evaluated remains on the stack            
+            newenvironment = [newenvironment, [sym, v]] # extend the new environment
+            if PAIR(varlist):  # have more variables to initialize
+                vardef = varlist[0]
+                varlist = varlist[1]
+                if not ( PAIR(vardef) and PAIR(vardef[1]) and SYMBOL(vardef[0]) ):
+                    raise Exception("Wrong syntax for variable declarator in 'let'")
+                s=[varlist,s]        # remaining variable definition blocks    
+                s=[vardef[0],s]      # symbol that will be added to environment
+                s=[newenvironment,s] # the extended environment
+                s=[6,s]              # second half of 'let'                      
+                v=vardef[1][0]
+                l = 1
+                continue
+            else:
+                v,s = s[0],s[1] # list of expressions to be evaluated is finally taken from stack
+                s=[environment,s] # insert intermediate state to restore environment later
+                s=[9,s]
+                environment = newenvironment
+                l = 2
+                continue
         elif l==8:    # second part of general function evaluation
             lastarg,s = s[0],s[1]
             arguments,s = s[0],s[1]
