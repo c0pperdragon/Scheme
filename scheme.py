@@ -283,6 +283,8 @@ def builtin_display(a):
     writevalue(a[0])
 def builtin_newline(a):
     print()
+def builtin_exit(a):
+    sys.exit()
 def builtin_eval(a): 
     raiseException("'eval' needs to be implemented in evaluation engine")
 def builtin_callcc(a):
@@ -304,6 +306,7 @@ defineglobalvalue(getsymbol(">="), builtin_greaterequal)
 defineglobalvalue(getsymbol("not"), builtin_not)
 defineglobalvalue(getsymbol("display"), builtin_display)
 defineglobalvalue(getsymbol("newline"), builtin_newline)
+defineglobalvalue(getsymbol("exit"), builtin_exit)
 defineglobalvalue(getsymbol("eval"), builtin_eval)
 defineglobalvalue(getsymbol("call/cc"), builtin_callcc)
 defineglobalvalue(getsymbol("call-with-current-continuation"), builtin_callcc)
@@ -640,13 +643,13 @@ def evaluate_without_recursion(v):
             elif func is builtin_callcc:
                 if not PAIR(arguments):
                     raise Exception("'call/cc' expects 1 argument")
-                # make continuation descriptor
-                cc = [symbol_Ω, [s, None]]
-                # construct a code sequence to call the function
-                qcc = [symbol_quote, [cc, None]]
-                qarg = [symbol_quote, [arguments[0], None]]
-                v = [qarg,[qcc,None]]  # (<arg> <cc>)
-                l = 1     # evaluate this sequence and continue with our own continuation
+                # make continuation descriptor, which will be last argument for the function call
+                v = [symbol_Ω, s]
+                # data needed for function evaluation that is immediately done by state 8
+                s = [ None,s];                 # tail. no more things to add to the argument list
+                s = [ [arguments[0],None], s]  # arguments preceeding the v
+                s = [ s[0],  s]                # lastarg.  just arguments again.
+                l = 8     # evaluate the function
                 continue
             elif isinstance(func,types.FunctionType): # built-in function
                 v = func(arguments)
@@ -666,15 +669,12 @@ def evaluate_without_recursion(v):
                 v = func[1][1][1]
                 l = 2              # evaluate the whole list
                 continue  
-            elif PAIR(func) and (func[0] is symbol_Ω) and PAIR(func[1]):  # continuation descriptor                    
-                cont = func[1][0]
-                res = arguments[0] if PAIR(arguments) else None
+            elif PAIR(func) and (func[0] is symbol_Ω):    # continuation descriptor                    
+                cont = func[1]
                 if not (cont is None): # continuation still available 
-                    func[1][0] = None   # only use once
-                    func[1][1] = res
-                    v = None
+                    func[1] = None   # only use once
                     s = cont
-                v = res
+                v = arguments[0] if PAIR(arguments) else None
                 l,s = s[0],s[1]
                 continue
             else:

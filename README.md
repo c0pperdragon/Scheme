@@ -17,10 +17,12 @@ number             | int/float
 symbol             | tuple: ( identifier )
 pair               | list: [car, cdr]
 built-in function  | function
-user function      | list: [λ,[environment,[ [arg1,[arg2,None]] ,[exp1,[exp2,[exp3,None ]]]]]]  
-environment        | list: [[symbol . value], parent_environment]
-continuation       | list: [Ω, [generator . returnvalue]]
+user function      | scheme-list: (λ, environment, (arg1,arg2,...), exp1,exp2,.. )  
+environment        | scheme-list: ((symbol . value), parent_environment, grandparent-environment,...)
+continuation       | scheme-list: (Ω, (generator . returnvalue) )
+continuation *     | scheme-list: (Ω . execution-stack)
 
+* different structure when using the non-recursive evaluator
 
 ## Challenges
 
