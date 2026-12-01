@@ -646,7 +646,7 @@ def evaluate_without_recursion(v):
                 # make continuation descriptor, which will be last argument for the function call
                 v = [symbol_Ω, s]
                 # data needed for function evaluation that is immediately done by state 8
-                s = [ None,s];                 # tail. no more things to add to the argument list
+                s = [ None,s]                  # tail. no more things to add to the argument list
                 s = [ [arguments[0],None], s]  # arguments preceeding the v
                 s = [ s[0],  s]                # lastarg.  just arguments again.
                 l = 8     # evaluate the function
