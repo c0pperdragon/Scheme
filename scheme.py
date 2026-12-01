@@ -14,7 +14,7 @@ def main():
             break;
         try:
             r = evaluate_toplevel(v)
-            if not (r is None):
+            if not isinstance(r,dict):
                 writevalue(r)
                 print()
         except Exception as e:
@@ -318,10 +318,10 @@ def evaluate_toplevel(v):
             p0 = tail[0]
             if SYMBOL(p0):     # define a global symbol
                 defineglobalvalue(p0, evaluate(tail[1][0]))
-                return None
+                return dict()   # successful, but will not create console output
             elif PAIR(p0) and ONLYSYMBOLS(p0):  # define a symbol as a function
                 defineglobalvalue(p0[0], [symbol_λ, [None, [p0[1], tail[1]]]])
-                return None
+                return dict()   # successful, but will not create console output
             else:
                 raise Exception("Wrong syntax for 'define'")
     else:
