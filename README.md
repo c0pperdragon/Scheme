@@ -19,8 +19,8 @@ pair               | list: [car, cdr]
 built-in function  | function
 user function      | scheme-list: (λ, environment, (arg1,arg2,...), exp1,exp2,.. )  
 environment        | scheme-list: ((symbol . value), parent_environment, grandparent-environment,...)
-continuation       | scheme-list: (Ω, (generator . returnvalue) )
-continuation *     | scheme-list: (Ω . execution-stack)
+continuation       | dict: { 0:generator, 1:returnvalue }
+continuation       | dict: { 0:stack, 1:environment }
 
 * different structure when using the non-recursive evaluator
 

@@ -19,8 +19,7 @@ def main():
                 print()
         except Exception as e:
             print(e)    
-            traceback.print_tb(e.__traceback__)
-            return
+#            traceback.print_tb(e.__traceback__)
             
 # convenience 
 def PAIR(v):          # is something a scheme pair?
@@ -176,9 +175,14 @@ def writevalue(v):
     elif isinstance(v,types.FunctionType):  # built-in function
         print("#B", end="")
         print(hash(v), end="")
+    elif isinstance(v,dict):  # continuation
+        if v[0]==None:
+            print("#C:used", end="")
+        else:    
+            print("#C:waiting", end="")
     else:                      # unknown
-        print("?",v, end="")
-                    
+        print("?", end="")
+        print(v, end="")      
 
 # built-in functions
 def builtin_null(a):
@@ -246,6 +250,15 @@ def builtin_minus(a):
         else:
             sum = sum-x
     return sum
+def builtin_mul(a):
+    prod = 1
+    while PAIR(a):
+        x = a[0]
+        a = a[1]
+        if not NUMBER(x):
+            raise Exception("Number expected for '*'")
+        prod = prod*x
+    return prod    
 def builtin_less(a):
     if not (PAIR(a) and PAIR(a[1])):
         raise Exception("Need 2 arguments for '<'")
@@ -300,6 +313,7 @@ defineglobalvalue(getsymbol("set-cdr!"), builtin_setcdr)
 defineglobalvalue(getsymbol("+"), builtin_plus)
 defineglobalvalue(getsymbol("-"), builtin_minus)
 defineglobalvalue(getsymbol("<"), builtin_less)
+defineglobalvalue(getsymbol("*"), builtin_mul)
 defineglobalvalue(getsymbol("<="), builtin_lessequal)
 defineglobalvalue(getsymbol(">"), builtin_greater)
 defineglobalvalue(getsymbol(">="), builtin_greaterequal)
@@ -324,9 +338,8 @@ def evaluate_toplevel(v):
                 return dict()   # successful, but will not create console output
             elif PAIR(p0) and ONLYSYMBOLS(p0):  # define a symbol as a function
                 defineglobalvalue(p0[0], [symbol_λ, [None, [p0[1], tail[1]]]])
-                return dict()   # successful, but will not create console output
-            else:
-                raise Exception("Wrong syntax for 'define'")
+                return dict()   # successful, but will not create console output    
+        raise Exception("Wrong syntax for 'define'")
     else:
         return evaluate(v)
 
@@ -426,13 +439,13 @@ def ev_g(v, environment):
                     if not PAIR(arguments):
                         raise Exception("'call/cc' expects 1 argument")
                     # continuation descriptor
-                    cc = [symbol_Ω, [current_generator, None]]
+                    cc = { 0: current_generator, 1:None };
                     # construct a code sequence to call everything in correct sequence
                     qcc = [symbol_quote, [cc, None]]
                     qarg = [symbol_quote, [arguments[0], None]]
                     call = [qcc, [ [qarg,[qcc,None]], None ] ]  # (<cc> (<arg> <cc>))
                     yield ev_g(call, None)  # let dispatcher switch generators to evaluate this
-                    return cc[1][1]  # when resuming here, the return value is already present
+                    return cc[1] # when resuming here, the return value is already present
                 elif isinstance(func,types.FunctionType): # built-in function
                     return func(arguments)
                 elif PAIR(func) and (func[0] is symbol_λ): # lambda function
@@ -446,16 +459,14 @@ def ev_g(v, environment):
                         arguments = arguments[1]
                     v = func[1][1][1]
                     pass    # no return/continue: evaluate the whole list
-                elif PAIR(func) and (func[0] is symbol_Ω) and PAIR(func[1]):  # continuation descriptor                    
-                    gen = func[1][0]
-                    res = arguments[0] if PAIR(arguments) else None
-                    if gen is None: # continuation was already used
-                        return res
-                    else: # memorize the return value and continue at continuation
-                        func[1][0] = None   # only use once
-                        func[1][1] = res
-                        yield gen
-                        return None
+                elif isinstance(func, dict):  # continuation descriptor                    
+                    g = func[0]
+                    if g is None:
+                        raise Exception("Continuation can only be activated once");
+                    func[0] = None
+                    func[1] = arguments[0] if PAIR(arguments) else None 
+                    yield g
+                    raise Exception("This code path should never be reached")
                 else:
                     raise Exception("Calling non-procedure")
             # this position can be reached from the big list evaluation if-clause
@@ -476,8 +487,7 @@ def evaluate_without_recursion(v):
     environment = None 
     s = [0, None]  # stack structure used by operations to know where to continue  
     l = 1  # initial state of the state machine
-    while l>0:  # run until hitting the prepared '0' on the stack        
-
+    while True:  # run until hitting the prepared '0' on the stack        
         if l==1:     # evaluate v and continue according to stack after that
             # symbol look-up, either local or global environments
             if SYMBOL(v):
@@ -542,7 +552,7 @@ def evaluate_without_recursion(v):
                     s=[tail,s]      # tail
                     s=[None,s]      # arguments
                     s=[None,s]      # lastarg
-                    s=[8,s]         # second state of general function argument evaluation
+                    s=[7,s]         # second state of general function argument evaluation
                     v = head
                     l = 1
                     continue
@@ -610,7 +620,7 @@ def evaluate_without_recursion(v):
                 environment = newenvironment
                 l = 2
                 continue
-        elif l==8:    # second part of general function evaluation
+        elif l==7:    # second part of general function evaluation
             lastarg,s = s[0],s[1]
             arguments,s = s[0],s[1]
             tail,s = s[0],s[1]
@@ -627,14 +637,14 @@ def evaluate_without_recursion(v):
                 s = [arguments,s]
                 s = [lastarg,s]
                 v = tail[0]
-                s = [8,s]  # continue with this state
+                s = [7,s]  # continue with this state
                 l = 1
                 continue
             # seperate out the function object and the arguments
             func = arguments[0]
             arguments = arguments[1]            
             # call the function
-            if func is builtin_eval:    # built-in functions with special handling
+            if func is builtin_eval:    # built-in function with special handling
                 if not PAIR(arguments):
                     raise Exeption("'eval' expects 1 argument")
                 v = arguments[0]
@@ -644,12 +654,15 @@ def evaluate_without_recursion(v):
                 if not PAIR(arguments):
                     raise Exception("'call/cc' expects 1 argument")
                 # make continuation descriptor, which will be last argument for the function call
-                v = [symbol_Ω, s]
-                # data needed for function evaluation that is immediately done by state 8
+                v = { 0:s, 1:environment }
+                # insert intermediate state to consume continuation descriptor if method returned normally
+                s = [ v,s]
+                s = [ 8,s]
+                # data needed for function evaluation that is immediately done by state 7
                 s = [ None,s]                  # tail. no more things to add to the argument list
                 s = [ [arguments[0],None], s]  # arguments preceeding the v
                 s = [ s[0],  s]                # lastarg.  just arguments again.
-                l = 8     # evaluate the function
+                l = 7     # evaluate the function
                 continue
             elif isinstance(func,types.FunctionType): # built-in function
                 v = func(arguments)
@@ -669,23 +682,32 @@ def evaluate_without_recursion(v):
                 v = func[1][1][1]
                 l = 2              # evaluate the whole list
                 continue  
-            elif PAIR(func) and (func[0] is symbol_Ω):    # continuation descriptor                    
-                cont = func[1]
-                if not (cont is None): # continuation still available 
-                    func[1] = None   # only use once
-                    s = cont
+            elif isinstance(func, dict):    # continuation descriptor                    
+                cont = func[0]
+                if cont is None:
+                    raise Exception("Continuation can only be activated once");
+                func[0] = None   # do not use again
+                s = cont
+                environment = func[1]
                 v = arguments[0] if PAIR(arguments) else None
                 l,s = s[0],s[1]
                 continue
             else:
                 raise Exception("Calling non-procedure")           
+        elif l==8:      # intermediate state to consume unused continuation descriptor
+            cc,s = s[0],s[1]
+            if cc[0] is None:
+                raise Exception("Continuation can only be activated once");
+            cc[0] = None
+            l,s = s[0],s[1]
+            continue            
         elif l==9:      # intermediate state to switch back to a previous environment
-             environment,s = s[0],s[1]
-             l,s = s[0],s[1]
-             continue
-     # after encountering '0' on the continuation stack       
-    return v
-    
+            environment,s = s[0],s[1]
+            l,s = s[0],s[1]
+            continue
+        else:         # after encountering '0' on the continuation stack       
+            return v
+            
 # decide on an evaluation engine
 #evaluate = evaluate_with_generators  
 evaluate = evaluate_without_recursion

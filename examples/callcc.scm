@@ -1,31 +1,36 @@
-; use call/cc to break out of deep nesting
+(define a-cc 0)
+(define b-cc 0)
+(define c-cc 0)
+(define d-cc 0)
 
-( define fibocc 0)
-( define timer 0)
+( define (d cc)
+  (set! d-cc cc) 
+  (car 0)   # error, so d never finishes
+  'd-finished )
 
-( define (fibo n)
-  (set! timer (+ timer 1))
-  ( if (>= timer 10000)
-    (fibocc (list 'timeout timer))
-    ( if (< n 2)
-      1
-      (+ (fibo (- n 1)) (fibo (- n 2))) ) ) )
-    
-( define (runfibo5 cc)
-  (set! fibocc cc)
-  (set! timer 0)
-  (fibo 4) )
+( define (c cc)
+  (set! c-cc cc) 
+  (call/cc d) 
+  'c-finished )
+
+( define (b cc)
+  (set! b-cc cc) 
+  (cc 'b-aborted)
+  'b-finished )
+
+( define (a cc)
+  (set! a-cc cc) 
+  'a-finished )
   
-( define (runfibo20 cc)
-  (set! fibocc cc)
-  (set! timer 0)
-  (fibo 20) )
-  
-(call/cc runfibo5)
-(fibocc 'after_completion)
-(fibocc)
-
-(call/cc runfibo20)
-(fibocc 'after_abortion)
-(fibocc)
-
+(call/cc a) 
+(call/cc b)
+(call/cc c)
+(list a-cc b-cc c-cc d-cc)
+(a-cc 'restart-a)
+(list a-cc b-cc c-cc d-cc)
+(b-cc 'restart-b)
+(list a-cc b-cc c-cc d-cc)
+(c-cc 'restart-c)
+(list a-cc b-cc c-cc d-cc)
+(d-cc 'restart-d)
+(list a-cc b-cc c-cc d-cc)
