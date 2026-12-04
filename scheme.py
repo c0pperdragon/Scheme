@@ -184,65 +184,73 @@ def writevalue(v):
         print("?", end="")
         print(v, end="")      
 
-# built-in functions
-def builtin_null(a):
-    if not PAIR(a):
+# built-in functions take num arguments in list a, starting at postion start 
+def builtin_null(a,start,num):
+    if num<1:
         raise Exception("Need argument for 'null")
-    if a[0] is None:
+    if a[start] is None:
         return True
     else:
         return False
-def builtin_pair(a):
-    if not PAIR(a):
+def builtin_pair(a,start,num):
+    if num<1:
         raise Exception("Need argument for 'pair?")
-    if PAIR(a[0]):
+    if PAIR(a[start]):
         return True
     else:
         return False
-def builtin_car(a):
-    if not PAIR(a):
+def builtin_car(a,start,num):
+    if num<1:
         raise Exception("Need argument for 'car")
-    p0 = a[0]
+    p0 = a[start]
     if not PAIR(p0):
         raise Exception("Pair expected as argument for 'car'")
     return p0[0]
-def builtin_cdr(a):
-    if not PAIR(a):
+def builtin_cdr(a,start,num):
+    if num<1:
         raise Exception("Need argument for 'cdr")
-    p0 = a[0]
+    p0 = a[start]
     if not PAIR(p0):
         raise Exception("Pair expected as argument for 'cdr'")
     return p0[1]
-def builtin_cons(a):
-    if not (PAIR(a) and PAIR(a[1])):
+def builtin_cons(a,start,num):
+    if num<2:
         raise Exception("Need 2 arguments for 'cons'")
-    return [ a[0], a[1][0] ]
-def builtin_list(a):
-    return a
-def builtin_setcdr(a):
-    if not (PAIR(a) and PAIR(a[1])):
+    return [ a[start], a[start+1] ]
+def builtin_list(a,start,num):
+    head = None
+    last = None
+    for i in range(num):
+        e = a[start+i]
+        if head is None:
+            head = [e, None]
+            last = head
+        else:
+            last[1] = [e, None]
+            last = last[1]
+    return head    
+def builtin_setcdr(a,start,num):
+    if num<2:
         raise Exception("Need 2 arguments for 'set-cdr!'")        
-    p0 = a[0]
+    p0 = a[start]
     if not PAIR(p0):
-        raise Exception("Pair expected as argument for 'set-cdr!'")
-    p0[1] = a[1][0]
+        raise Exception("Pair expected as firs argument for 'set-cdr!'")
+    p0[1] = a[start+1]
     return None
-def builtin_plus(a):
+def builtin_plus(a,start,num):
     sum = 0
-    while PAIR(a):
-        x = a[0]
-        a = a[1]
+    for i in range(num):
+        x = a[start+i]
         if not NUMBER(x):
             raise Exception("Number expected for '+'")
         sum = sum+x
     return sum    
-def builtin_minus(a):
-    if not PAIR(a):
+def builtin_minus(a,start,num):
+    if num<1:
         raise Exception("At least one argument expected for '-'")        
     sum = None
-    while PAIR(a):
-        x = a[0]
-        a = a[1]
+    for i in range(num):
+        x = a[start+i]
         if not NUMBER(x):
             raise Exception("Number expected for '-'")
         if sum is None:
@@ -250,57 +258,56 @@ def builtin_minus(a):
         else:
             sum = sum-x
     return sum
-def builtin_mul(a):
+def builtin_mul(a,start,num):
     prod = 1
-    while PAIR(a):
-        x = a[0]
-        a = a[1]
+    for i in range(num):
+        x = a[start+i]
         if not NUMBER(x):
             raise Exception("Number expected for '*'")
         prod = prod*x
     return prod    
-def builtin_less(a):
-    if not (PAIR(a) and PAIR(a[1])):
+def builtin_less(a,start,num):
+    if num<2:
         raise Exception("Need 2 arguments for '<'")
-    if not (NUMBER(a[0]) and NUMBER(a[1][0])):
+    if not (NUMBER(a[start]) and NUMBER(a[start+1])):
         raise Exception("Need numbers for '<'")
-    return a[0] < a[1][0]
-def builtin_lessequal(a):
-    if not (PAIR(a) and PAIR(a[1])):
+    return a[start] < a[start+1]
+def builtin_lessequal(a,start,num):
+    if num<2:
         raise Exception("Need 2 arguments for '<='")
-    if not (NUMBER(a[0]) and NUMBER(a[1][0])):
+    if not (NUMBER(a[start]) and NUMBER(a[start+1])):
         raise Exception("Need numbers for '<='")
-    return a[0] <= a[1][0]
-def builtin_greater(a):
-    if not (PAIR(a) and PAIR(a[1])):
+    return a[start] <= a[start+1]
+def builtin_greater(a,start,num):
+    if num<2:
         raise Exception("Need 2 arguments for '>'")
-    if not (NUMBER(a[0]) and NUMBER(a[1][0])):
+    if not (NUMBER(a[start]) and NUMBER(a[start+1])):
         raise Exception("Need numbers for '>'")
-    return a[0] > a[1][0]
-def builtin_greaterequal(a):
-    if not (PAIR(a) and PAIR(a[1])):
+    return a[start] > a[start+1]
+def builtin_greaterequal(a,start,num):
+    if num<2:
         raise Exception("Need 2 arguments for '>='")
-    if not (NUMBER(a[0]) and NUMBER(a[1][0])):
+    if not (NUMBER(a[start]) and NUMBER(a[start+1])):
         raise Exception("Need numbers for '>='")
-    return a[0] >= a[1][0]
-def builtin_not(a):
-    if not PAIR(a):
+    return a[start] >= a[start+1]
+def builtin_not(a,start,num):
+    if num<1:
         raise Exception("Need argument for 'not")
-    if a[0] is False:
+    if a[start] is False:
         return True
     else:
         return False
-def builtin_display(a):
-    if not PAIR(a):
+def builtin_display(a,start,num):
+    if num<1:
         raise Exception("Need argument for 'display")
-    writevalue(a[0])
-def builtin_newline(a):
+    writevalue(a[start])
+def builtin_newline(a,start,num):
     print()
-def builtin_exit(a):
+def builtin_exit(a,start,num):
     sys.exit()
-def builtin_eval(a): 
+def builtin_eval(a,start,num): 
     raiseException("'eval' needs to be implemented in evaluation engine")
-def builtin_callcc(a):
+def builtin_callcc(a,start,num):
     raiseException("'call/cc' needs to be implemented in evaluation engine")
 
 defineglobalvalue(getsymbol("null?"), builtin_null)
@@ -391,8 +398,8 @@ def ev_g(v, environment):
                     v = tail[1][0]     
                     continue    # proper tail-end recursion
                 elif PAIR(tail[1][1]):
-                    v = tail[1][1]  
-                    pass     # evalute the whole trailing list 
+                    v = tail[1][1][0]  
+                    continue 
                 else:
                     return None
             elif head is symbol_set:
@@ -419,24 +426,18 @@ def ev_g(v, environment):
             # other functions evaluate all parameters before the call                
             else:
                 func = yield from ev_g(head, environment)
-                arguments = None
-                lastarg = None
+                arguments = []
                 while PAIR(tail):
                     v = yield from ev_g(tail[0],environment)
+                    arguments.append(v)
                     tail = tail[1]
-                    if arguments is None:
-                        arguments = [v, None]
-                        lastarg = arguments
-                    else:
-                        lastarg[1] = [v, None]
-                        lastarg = lastarg[1]
                 if func is builtin_eval:    # built-in functions with special handling
-                    if not PAIR(arguments):
+                    if len(arguments)<1:
                         raise Exeption("'eval' expects 1 argument")
                     v = arguments[0]
                     continue
                 elif func is builtin_callcc:
-                    if not PAIR(arguments):
+                    if len(arguments)<1:
                         raise Exception("'call/cc' expects 1 argument")
                     # continuation descriptor
                     cc = { 0: current_generator, 1:None };
@@ -447,24 +448,25 @@ def ev_g(v, environment):
                     yield ev_g(call, None)  # let dispatcher switch generators to evaluate this
                     return cc[1] # when resuming here, the return value is already present
                 elif isinstance(func,types.FunctionType): # built-in function
-                    return func(arguments)
+                    return func(arguments, 0, len(arguments))
                 elif PAIR(func) and (func[0] is symbol_λ): # lambda function
                     environment = func[1][0]    # use environment of the function definition
                     parameters = func[1][1][0]  
+                    i = 0
                     while PAIR(parameters):     # extend environment by parameters
-                        if not PAIR(arguments):
+                        if i>=len(arguments):
                             raise Exception("Too few arguments for function call")
-                        environment = [ [ parameters[0], arguments[0] ], environment ]
+                        environment = [ [ parameters[0], arguments[i] ], environment ]
                         parameters = parameters[1]
-                        arguments = arguments[1]
+                        i = i+1
                     v = func[1][1][1]
                     pass    # no return/continue: evaluate the whole list
                 elif isinstance(func, dict):  # continuation descriptor                    
                     g = func[0]
                     if g is None:
-                        raise Exception("Continuation can only be activated once");
+                        raise Exception("Continuation can only be restarted once");
                     func[0] = None
-                    func[1] = arguments[0] if PAIR(arguments) else None 
+                    func[1] = arguments[0] if len(arguments)>0 else None 
                     yield g
                     raise Exception("This code path should never be reached")
                 else:
@@ -482,8 +484,8 @@ def ev_g(v, environment):
         else:
             return v
 
-# implementation as state machine with an explicit stack, completely contained in a single function
-def evaluate_without_recursion(v):
+# implementation as state machine with an explicit stack made from pairs
+def evaluate_with_stack_as_pairs(v):
     environment = None 
     s = [0, None]  # stack structure used by operations to know where to continue  
     l = 1  # initial state of the state machine
@@ -550,8 +552,7 @@ def evaluate_without_recursion(v):
                 # other functions evaluate all parameters before the call                
                 else:  
                     s=[tail,s]      # tail
-                    s=[None,s]      # arguments
-                    s=[None,s]      # lastarg
+                    s=[[],s]        # arguments as python list
                     s=[7,s]         # second state of general function argument evaluation
                     v = head
                     l = 1
@@ -582,8 +583,8 @@ def evaluate_without_recursion(v):
                 l = 1
                 continue    # proper tail-end recursion
             elif PAIR(tail[1]):
-                v = tail[1]  
-                l = 2
+                v = tail[1][0]  
+                l = 1
                 continue    # proper tail-end recursion
             else:
                 v = None    # evaluates to None if condition is false and no else branch
@@ -621,37 +622,28 @@ def evaluate_without_recursion(v):
                 l = 2
                 continue
         elif l==7:    # second part of general function evaluation
-            lastarg,s = s[0],s[1]
             arguments,s = s[0],s[1]
             tail,s = s[0],s[1]
-            # collect function and arguments
-            if arguments is None:
-                arguments = [v, None]
-                lastarg = arguments
-            else:
-                lastarg[1] = [v, None]
-                lastarg = lastarg[1]
+            arguments.append(v)
             # if need to evaluate more arguments (pass variables through stack)
             if PAIR(tail):
                 s = [tail[1],s]
                 s = [arguments,s]
-                s = [lastarg,s]
                 v = tail[0]
                 s = [7,s]  # continue with this state
                 l = 1
                 continue
-            # seperate out the function object and the arguments
-            func = arguments[0]
-            arguments = arguments[1]            
+            # seperate out the function object
+            func = arguments[0] # arguments[0] still also has the function 
             # call the function
             if func is builtin_eval:    # built-in function with special handling
-                if not PAIR(arguments):
+                if len(arguments)<2:
                     raise Exeption("'eval' expects 1 argument")
-                v = arguments[0]
+                v = arguments[1]
                 l = 1   # evaluate again
                 continue
             elif func is builtin_callcc:
-                if not PAIR(arguments):
+                if len(arguments)<2:
                     raise Exception("'call/cc' expects 1 argument")
                 # make continuation descriptor, which will be last argument for the function call
                 v = { 0:s, 1:environment }
@@ -660,12 +652,11 @@ def evaluate_without_recursion(v):
                 s = [ 8,s]
                 # data needed for function evaluation that is immediately done by state 7
                 s = [ None,s]                  # tail. no more things to add to the argument list
-                s = [ [arguments[0],None], s]  # arguments preceeding the v
-                s = [ s[0],  s]                # lastarg.  just arguments again.
+                s = [ [arguments[1]], s]            # arguments preceeding the v
                 l = 7     # evaluate the function
                 continue
             elif isinstance(func,types.FunctionType): # built-in function
-                v = func(arguments)
+                v = func(arguments,1,len(arguments)-1)
                 l,s = s[0],s[1]
                 continue
             elif PAIR(func) and (func[0] is symbol_λ): # lambda function
@@ -673,12 +664,13 @@ def evaluate_without_recursion(v):
                 s = [9,s]
                 environment = func[1][0]    # use environment of the function definition
                 parameters = func[1][1][0]  
+                i = 1
                 while PAIR(parameters):     # extend environment by parameters
-                    if not PAIR(arguments):
+                    if i>=len(arguments):
                         raise Exception("Too few arguments for function call")
-                    environment = [ [ parameters[0], arguments[0] ], environment ]
+                    environment = [ [ parameters[0], arguments[i] ], environment ]
                     parameters = parameters[1]
-                    arguments = arguments[1]
+                    i=i+1
                 v = func[1][1][1]
                 l = 2              # evaluate the whole list
                 continue  
@@ -689,7 +681,7 @@ def evaluate_without_recursion(v):
                 func[0] = None   # do not use again
                 s = cont
                 environment = func[1]
-                v = arguments[0] if PAIR(arguments) else None
+                v = arguments[1] if len(arguments)>1 else None
                 l,s = s[0],s[1]
                 continue
             else:
@@ -710,5 +702,5 @@ def evaluate_without_recursion(v):
             
 # decide on an evaluation engine
 #evaluate = evaluate_with_generators  
-evaluate = evaluate_without_recursion
+evaluate = evaluate_with_stack_as_pairs
 main()
