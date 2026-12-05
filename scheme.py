@@ -227,7 +227,7 @@ def builtin_append(a,start,num):
     if num<2:
         return None
     if num<3:
-        return a[start]
+        return a[start+1]
     head = None
     last = None
     for i in range(num-2):
