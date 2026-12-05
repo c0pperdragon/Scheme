@@ -8,21 +8,20 @@ Nothing fancy, just to learn the basics.
 To keep the thing slim, I just try to use a mapping of scheme data types 
 to python types without use of classes. 
 
-Scheme             | Python
------------------- | -------------------- 
-empty list         | None
-#t                 | True
-#f                 | False
-number             | int/float
-symbol             | tuple: ( identifier )
-pair               | list: [car, cdr]
-built-in function  | function
-user function      | scheme-list: (λ, environment, (arg1,arg2,...), exp1,exp2,.. )  
-environment        | scheme-list: ((symbol . value), parent_environment, grandparent-environment,...)
-continuation       | dict: { 0:generator, 1:returnvalue }
-continuation       | dict: { 0:stack, 1:environment }
+Scheme                | Python
+--------------------- | -------------------- 
+empty list            | None
+#t                    | True
+#f                    | False
+number                | int/float
+symbol                | tuple: ( identifier )
+pair                  | list: [car, cdr]
+built-in function     | function
+user function         | scheme-list: (λ, environment, (arg1,arg2,...), exp1,exp2,.. )  
+environment           | scheme-list: ((symbol . value), parent_environment, grandparent-environment,...)
+continuation (type 1) | dict: { 0:generator, 1:returnvalue }
+continuation (type 2) | dict: { 0:stack, 1:environment }
 
-* different structure when using the non-recursive evaluator
 
 ## Challenges
 

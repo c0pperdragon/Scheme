@@ -1,15 +1,9 @@
 ; simple concurrency library 
 (define pending '())
 
-( define (extend l e)
-  ( if (pair? (cdr l))
-      (extend (cdr l) e)
-      (set-cdr! l (list e)) ) )
-
 ( define (enqueue executable)
-  ( if (pair? pending)
-    (extend pending executable)
-    (set! pending (list executable)) ) )
+  (set! pending (append pending (list executable)))
+  '() )
 
 ( define (dequeue)
   ( let ((executable (car pending)))
