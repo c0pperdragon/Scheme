@@ -501,222 +501,6 @@ def ev_g(v, environment):
         else:
             return v
 
-### implementation as state machine with an explicit stack made from pairs
-def evaluate_with_stack_as_pairs(v):
-    environment = None 
-    s = [0, None]  # stack structure used by operations to know where to continue  
-    l = 1  # initial state of the state machine
-    while True:  # run until hitting the prepared '0' on the stack        
-        if l==1:     # evaluate v and continue according to stack after that
-            # symbol look-up, either local or global environments
-            if SYMBOL(v):
-                v = getvalue(v,environment)
-                l,s = s[0],s[1]  # l = s.pop()
-                continue                
-            # list evaluation
-            elif PAIR(v):  
-                head = v[0]
-                tail = v[1]
-                # some syntax contructs start with a hardcoded symbol
-                if head is symbol_quote:
-                    if not PAIR(tail):
-                        raise Exception("Wrong syntax for 'quote'")
-                    v = tail[0]
-                    l,s = s[0],s[1]  # l = s.pop() 
-                    continue
-                elif head is symbol_lambda:   # define a lambda function
-                    if not( PAIR(tail) and PAIR(tail[1]) and ONLYSYMBOLS(tail[0]) ):
-                        raise Exception("Wrong syntax for 'lambda'")
-                    v = [symbol_λ, [environment, [tail[0], tail[1] ]]]   
-                    l,s = s[0],s[1]  # l = s.pop()
-                    continue
-                elif head is symbol_begin:
-                    if not PAIR(tail):
-                        raise Exception("Wrong syntax for 'begin'")
-                    v = tail
-                    l = 2
-                    continue
-                elif head is symbol_if:   # if-clause 
-                    if not (PAIR(tail) and PAIR(tail[1])):
-                        raise Exception("Wrong syntax for 'if'")
-                    s=[tail[1],s] # list containing the true and false branches
-                    s=[4,s]       # where to continue after evaluating condition
-                    v = tail[0]       # the condition needs to be evaluated first
-                    l = 1
-                    continue                    
-                elif head is symbol_set:
-                    if not (PAIR(tail) and SYMBOL(tail[0]) and PAIR(tail[1])):
-                        raise Exception("Wrong syntax for 'set!'")
-                    s=[tail[0],s]    # the symbol that needs to be set
-                    s=[5,s]          # where to continue after evaluation
-                    v = tail[1][0]
-                    l = 1
-                    continue
-                elif head is symbol_let:
-                    if not ( PAIR(tail) and PAIR(tail[1]) and PAIR(tail[0]) ):
-                        raise Exception("Wrong syntax for 'let'")
-                    vardef = tail[0][0]
-                    if not ( PAIR(vardef) and PAIR(vardef[1]) and SYMBOL(vardef[0]) ):
-                        raise Exception("Wrong syntax for variable declarator in 'let'")                    
-                    s=[tail[1],s]       # expressions to be evaluated later with the new bindings
-                    s=[tail[0][1],s]    # list of remaining variable definition blocks, if any
-                    s=[vardef[0],s]     # symbol that will be added to environment
-                    s=[environment,s]   # the environment (state 6 will not know if it was already extended)
-                    s=[6,s]             # second half of 'let'                      
-                    v = vardef[1][0]    # expression, whose value will be used for the symbol
-                    l = 1
-                    continue
-                # other functions evaluate all parameters before the call                
-                else:  
-                    s=[tail,s]      # tail
-                    s=[[],s]        # arguments as python list
-                    s=[7,s]         # second state of general function argument evaluation
-                    v = head
-                    l = 1
-                    continue
-            # everything else just evaluates to itself
-            else:
-                l,s = s[0],s[1]
-                continue 
-        elif l==2:     # evaluate all elements of a list in sequence, the last returns its value
-            if PAIR(v[1]):     # not yet reached the last expression                    
-                s=[v[1],s]     # memorize remainder of the list to evaluate
-                s=[3,s]      # where to continue after evaluation
-                v = v[0]        # what to evaluate
-                l = 1
-                continue
-            else:   # last expression
-                v = v[0]
-                l = 1
-                continue     # proper tail-end recursion   
-        elif l==3:   # after evaluation of a list item
-            v,s = s[0],s[1]
-            l = 2
-            continue                
-        elif l==4:   # second part of if
-            tail,s = s[0],s[1]
-            if not (v is False):
-                v = tail[0]     
-                l = 1
-                continue    # proper tail-end recursion
-            elif PAIR(tail[1]):
-                v = tail[1][0]  
-                l = 1
-                continue    # proper tail-end recursion
-            else:
-                v = None    # evaluates to None if condition is false and no else branch
-                l,s = s[0],s[1]
-                continue
-        elif l==5:   # second part of set!
-            sym,s = s[0],s[1]
-            setvalue(sym,v,environment)
-            v = None
-            l,s = s[0],s[1]
-            continue
-        elif l==6:   # second part of let
-            newenvironment,s = s[0],s[1]  # possibly already extended environment
-            sym,s = s[0],s[1]       # the symbol that is set
-            varlist,s = s[0],s[1]   # list of the remaining variable definition blocks 
-                                    # list of expressions to be evaluated remains on the stack            
-            newenvironment = [ [sym, v], newenvironment] # extend the new environment
-            if PAIR(varlist):  # have more variables to initialize
-                vardef = varlist[0]
-                varlist = varlist[1]
-                if not ( PAIR(vardef) and PAIR(vardef[1]) and SYMBOL(vardef[0]) ):
-                    raise Exception("Wrong syntax for variable declarator in 'let'")
-                s=[varlist,s]        # remaining variable definition blocks    
-                s=[vardef[0],s]      # symbol that will be added to environment
-                s=[newenvironment,s] # the extended environment
-                s=[6,s]              # second half of 'let'                      
-                v=vardef[1][0]
-                l = 1
-                continue
-            else:
-                v,s = s[0],s[1] # list of expressions to be evaluated is finally taken from stack
-                s=[environment,s] # insert intermediate state to restore environment later
-                s=[9,s]
-                environment = newenvironment
-                l = 2
-                continue
-        elif l==7:    # second part of general function evaluation
-            arguments,s = s[0],s[1]
-            tail,s = s[0],s[1]
-            arguments.append(v)
-            # if need to evaluate more arguments (pass variables through stack)
-            if PAIR(tail):
-                s = [tail[1],s]
-                s = [arguments,s]
-                v = tail[0]
-                s = [7,s]  # continue with this state
-                l = 1
-                continue
-            # seperate out the function object
-            func = arguments[0] # arguments[0] still also has the function 
-            # call the function
-            if func is builtin_eval:    # built-in function with special handling
-                if len(arguments)<2:
-                    raise Exeption("'eval' expects 1 argument")
-                v = arguments[1]
-                l = 1   # evaluate again
-                continue
-            elif func is builtin_callcc:
-                if len(arguments)<2:
-                    raise Exception("'call/cc' expects 1 argument")
-                # make continuation descriptor, which will be last argument for the function call
-                v = { 0:s, 1:environment }
-                # insert intermediate state to consume continuation descriptor if method returned normally
-                s = [ v,s]
-                s = [ 8,s]
-                # data needed for function evaluation that is immediately done by state 7
-                s = [ None,s]                  # tail. no more things to add to the argument list
-                s = [ [arguments[1]], s]            # arguments preceeding the v
-                l = 7     # evaluate the function
-                continue
-            elif isinstance(func,types.FunctionType): # built-in function
-                v = func(arguments,0,len(arguments))
-                l,s = s[0],s[1]
-                continue
-            elif PAIR(func) and (func[0] is symbol_λ): # lambda function
-                s = [environment,s]        # later, need to switch back to original environment
-                s = [9,s]
-                environment = func[1][0]    # use environment of the function definition
-                parameters = func[1][1][0]  
-                i = 1
-                while PAIR(parameters):     # extend environment by parameters
-                    if i>=len(arguments):
-                        raise Exception("Too few arguments for function call")
-                    environment = [ [ parameters[0], arguments[i] ], environment ]
-                    parameters = parameters[1]
-                    i=i+1
-                v = func[1][1][1]
-                l = 2              # evaluate the whole list
-                continue  
-            elif isinstance(func, dict):    # continuation descriptor                    
-                cont = func[0]
-                if cont is None:
-                    raise Exception("Continuation can only be activated once");
-                func[0] = None   # do not use again
-                s = cont
-                environment = func[1]
-                v = arguments[1] if len(arguments)>1 else None
-                l,s = s[0],s[1]
-                continue
-            else:
-                raise Exception("Calling non-procedure")           
-        elif l==8:      # intermediate state to consume unused continuation descriptor
-            cc,s = s[0],s[1]
-            if cc[0] is None:
-                raise Exception("Continuation can only be activated once");
-            cc[0] = None
-            l,s = s[0],s[1]
-            continue            
-        elif l==9:      # intermediate state to switch back to a previous environment
-            environment,s = s[0],s[1]
-            l,s = s[0],s[1]
-            continue
-        else:         # after encountering '0' on the continuation stack       
-            return v
-
 ### implementation as state machine with a linear stack
 def evaluate_with_linear_stack(v):
     environment = None 
@@ -918,10 +702,11 @@ def evaluate_with_linear_stack(v):
                     parameters = parameters[1]
                     i=i+1
                 for _ in range(numargs):
-                    s.pop()                    
+                    s.pop()
                 v = func[1][1][1]
-                s.append(originalenvironment)       # later, need to switch back to original environment
-                s.append(9)
+                if s[-1]!=9:   # when there is already a environment reset on the stack, there is no point adding another one
+                    s.append(originalenvironment)       # later, need to switch back to original environment
+                    s.append(9)
                 l = 2              # evaluate the whole list
                 continue  
             elif isinstance(func, dict):    # continuation descriptor    
@@ -963,6 +748,5 @@ def evaluate_with_linear_stack(v):
 
 # decide on an evaluation engine
 #evaluate = evaluate_with_generators  
-#evaluate = evaluate_with_stack_as_pairs
 evaluate = evaluate_with_linear_stack
 main()
