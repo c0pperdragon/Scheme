@@ -44,7 +44,16 @@
       (hanoi store to from (- amount 1)) ) ) )
       
 ; solve 3 instances of towers of hanoi in parallel
-(start (lambda () (hanoi 'X 'Y 'Z 2)))
-(start (lambda () (hanoi 'A 'B 'C 3)))
-(start (lambda () (hanoi '1 '2 '3 4)))
-(finish-all)
+( define (main num)
+  ( if (> num 0)
+    ( begin
+      (start (lambda () (hanoi 'X 'Y 'Z 2)))
+      (start (lambda () (hanoi 'A 'B 'C 3)))
+      (start (lambda () (hanoi '1 '2 '3 4)))
+      (finish-all)
+      (display (list 'done num))
+      (newline)
+      (main (- num 1)) ) ) )
+(main 1)
+
+
